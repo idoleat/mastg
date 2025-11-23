@@ -209,8 +209,15 @@ class MastodonTimelineMonitor:
         """Strip HTML tags from content"""
         import re
 
-        # Remove HTML tags
-        text = re.sub("<.*?>", "", html_content)
+        # Replace line break tags with newlines before removing tags
+        text = html_content
+        text = re.sub(r"<br\s*/?>", "\n", text, flags=re.IGNORECASE)
+        text = re.sub(r"</p>", "\n\n", text, flags=re.IGNORECASE)
+        text = re.sub(r"<p>", "", text, flags=re.IGNORECASE)
+
+        # Remove remaining HTML tags
+        text = re.sub("<.*?>", "", text)
+
         # Decode HTML entities
         import html
 

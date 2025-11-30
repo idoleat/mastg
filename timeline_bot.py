@@ -456,40 +456,5 @@ class TimelineForwarderBot:
             self.running = False
 
 
-def main():
-    """Main entry point"""
-    # Load configuration from environment variables
-    TELEGRAM_TOKEN = os.getenv("TELEGRAM_BOT_TOKEN")
-    TARGET_CHAT_ID = os.getenv("TELEGRAM_CHAT_ID")
-    MASTODON_INSTANCE = os.getenv("MASTODON_INSTANCE", "https://mastodon.social")
-    MASTODON_TOKEN = os.getenv("MASTODON_ACCESS_TOKEN")
-    POLL_INTERVAL = int(os.getenv("POLL_INTERVAL", "60"))
-    SKIP_EXISTING = os.getenv("SKIP_EXISTING", "true").lower() in ("true", "1", "yes")
-
-    # Validate configuration
-    if not TELEGRAM_TOKEN:
-        logger.error("TELEGRAM_BOT_TOKEN environment variable is required")
-        sys.exit(1)
-
-    if not TARGET_CHAT_ID:
-        logger.error("TELEGRAM_CHAT_ID environment variable is required")
-        sys.exit(1)
-
-    if not MASTODON_TOKEN:
-        logger.error("MASTODON_ACCESS_TOKEN environment variable is required")
-        sys.exit(1)
-
-    # Initialize timeline monitor
-    logger.info(f"Connecting to Mastodon instance: {MASTODON_INSTANCE}")
-    timeline_monitor = MastodonTimelineMonitor(MASTODON_INSTANCE, MASTODON_TOKEN)
-
-    # Initialize bot
-    logger.info("Initializing Telegram bot...")
-    bot = TimelineForwarderBot(TELEGRAM_TOKEN, TARGET_CHAT_ID, timeline_monitor)
-
-    # Start monitoring (runs in main thread)
-    bot.start_monitoring(POLL_INTERVAL, SKIP_EXISTING)
-
-
-if __name__ == "__main__":
-    main()
+# This module is meant to be imported and used by run_bot.py
+# Run the bot using: python run_bot.py --platform mastodon

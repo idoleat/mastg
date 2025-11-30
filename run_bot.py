@@ -11,11 +11,10 @@ Usage:
     python run_bot.py --platform mastodon --env-file .env
 """
 
-import os
-import sys
 import argparse
 import logging
-import threading
+import os
+import sys
 from typing import Optional
 
 # Try to load python-dotenv if available
@@ -27,7 +26,7 @@ except ImportError:
     DOTENV_AVAILABLE = False
 
 # Import the main bot components
-from timeline_bot import TimelineForwarderBot, MastodonTimelineMonitor
+from timeline_bot import MastodonTimelineMonitor, TimelineForwarderBot
 
 # Configure logging
 logging.basicConfig(
@@ -135,20 +134,13 @@ def run_bot(
     logger.info("Initializing Telegram bot...")
     bot = TimelineForwarderBot(telegram_token, target_chat_id, timeline_monitor)
 
-    # Start monitoring in a background thread
+    # Start monitoring (runs in main thread)
     logger.info(f"Starting timeline monitoring (checking every {poll_interval}s)...")
-    monitoring_thread = threading.Thread(
-        target=bot.start_monitoring, args=(poll_interval, skip_existing), daemon=True
-    )
-    monitoring_thread.start()
-
-    # Run the bot's command handler in the main thread
-    logger.info("Bot is ready! Send /help to your bot for available commands.")
     logger.info(f"Forwarding {platform} posts to chat ID: {target_chat_id}")
     logger.info("Press Ctrl+C to stop the bot.")
 
     try:
-        bot.run()
+        bot.start_monitoring(poll_interval, skip_existing)
     except KeyboardInterrupt:
         logger.info("Shutting down bot...")
         bot.running = False

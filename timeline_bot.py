@@ -14,13 +14,14 @@ You can adapt this for other platforms (Twitter/X, Bluesky, etc.) by modifying
 the timeline fetching logic.
 """
 
+import logging
 import os
 import sys
 import time
-import logging
-from typing import List, Optional, Set
-import requests
 from datetime import datetime
+from typing import List, Optional, Set
+
+import requests
 import telebot
 from telebot import types
 
@@ -238,35 +239,8 @@ class TimelineForwarderBot:
         self._register_handlers()
 
     def _register_handlers(self):
-        """Register bot command handlers"""
-
-        @self.bot.message_handler(commands=["start", "help"])
-        def send_welcome(message):
-            help_text = (
-                "🤖 *Timeline Forwarder Bot*\n\n"
-                "This bot forwards posts from your timeline to this chat.\n\n"
-                "*Commands:*\n"
-                "/start or /help - Show this message\n"
-                "/status - Check bot status\n"
-                "/test - Send a test message\n\n"
-                "The bot will automatically forward new posts as they appear in your timeline."
-            )
-            self.bot.reply_to(message, help_text, parse_mode="HTML")
-
-        @self.bot.message_handler(commands=["status"])
-        def send_status(message):
-            status = "✅ Running" if self.running else "❌ Stopped"
-            seen_count = len(self.timeline_monitor.seen_posts)
-            status_text = (
-                f"*Bot Status:* {status}\n"
-                f"*Posts seen:* {seen_count}\n"
-                f"*Target chat:* `{self.target_chat_id}`"
-            )
-            self.bot.reply_to(message, status_text, parse_mode="HTML")
-
-        @self.bot.message_handler(commands=["test"])
-        def send_test(message):
-            self.bot.reply_to(message, "✅ Bot is working correctly!")
+        """Register bot command handlers (currently disabled - bot only forwards)"""
+        pass
 
     def format_post_message(self, post: Post) -> str:
         """Format a post for Telegram message using HTML"""
@@ -481,11 +455,6 @@ class TimelineForwarderBot:
             logger.error(f"Error in monitoring loop: {e}")
             self.running = False
 
-    def run(self):
-        """Run the bot (for command handling only, use start_monitoring for timeline)"""
-        logger.info("Bot is ready for commands")
-        self.bot.infinity_polling()
-
 
 def main():
     """Main entry point"""
@@ -518,16 +487,8 @@ def main():
     logger.info("Initializing Telegram bot...")
     bot = TimelineForwarderBot(TELEGRAM_TOKEN, TARGET_CHAT_ID, timeline_monitor)
 
-    # Start monitoring in background
-    import threading
-
-    monitoring_thread = threading.Thread(
-        target=bot.start_monitoring, args=(POLL_INTERVAL, SKIP_EXISTING), daemon=True
-    )
-    monitoring_thread.start()
-
-    # Run bot command handler
-    bot.run()
+    # Start monitoring (runs in main thread)
+    bot.start_monitoring(POLL_INTERVAL, SKIP_EXISTING)
 
 
 if __name__ == "__main__":

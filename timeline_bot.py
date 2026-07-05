@@ -286,11 +286,11 @@ class TimelineForwarderBot:
             lines.append("")
 
         # Link to original post
-        lines.append(f'🔗 <a href="{post.url}">View original post</a>')
+        lines.append(f'<a href="{post.url}">View original post</a>')
 
         # Timestamp
         if post.created_at:
-            lines.append(f"🕐 {post.created_at}")
+            lines.append(f"{post.created_at}")
 
         return "\n".join(lines)
 

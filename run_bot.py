@@ -181,15 +181,10 @@ Environment Variables:
     # Determine skip_existing setting
     skip_existing = not args.no_skip_existing
 
-    # Print banner
-    print("=" * 60)
-    print("  Timeline Forwarder Bot for Telegram")
-    print("=" * 60)
-
-    print(f"Poll interval: {poll_interval} seconds")
-    print(f"Skip existing posts: {skip_existing}")
-
-    print("=" * 60)
+    print("Mastodon Timeline Forwarder")
+    print("   *\n  /_\\\n /___\\\n   |")
+    print(f">>> Poll interval: {poll_interval} seconds")
+    print(f">>> Skip existing posts: {skip_existing}")
     print()
 
     # Run the bot

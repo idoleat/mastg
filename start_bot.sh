@@ -35,11 +35,7 @@ print_warning() {
 
 # Print banner
 print_banner() {
-    echo ""
-    echo "============================================================"
-    echo "  Timeline Forwarder Bot for Telegram"
-    echo "============================================================"
-    echo ""
+    printf '%s\n\n' 'Mastodon Timeline Forwarder'
 }
 
 check_uv() {
@@ -138,8 +134,6 @@ get_skip_existing() {
 
 # Start the bot
 start_bot() {
-    print_banner
-
     print_info "Starting bot..."
     if [ -n "$INTERVAL" ]; then
         print_info "Poll interval: ${INTERVAL}s"
@@ -151,8 +145,6 @@ start_bot() {
     fi
     echo ""
     print_info "Press Ctrl+C to stop the bot"
-    echo ""
-    echo "============================================================"
     echo ""
 
     local args=(run_bot.py)

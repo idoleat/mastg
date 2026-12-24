@@ -23,7 +23,7 @@ try:
 
     load_dotenv()
 except ImportError:
-    print("⚠️  python-dotenv not installed. Make sure environment variables are set.")
+    print("△ python-dotenv not installed. Make sure environment variables are set.")
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s: %(message)s")
 logger = logging.getLogger(__name__)
@@ -41,30 +41,28 @@ class Colors:
 
 
 def print_header(text):
-    """Print a formatted header"""
-    print(f"\n{Colors.BOLD}{Colors.BLUE}{'=' * 60}{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.BLUE}{text.center(60)}{Colors.RESET}")
-    print(f"{Colors.BOLD}{Colors.BLUE}{'=' * 60}{Colors.RESET}\n")
+    """Print a left-aligned section heading."""
+    print(f"\n{Colors.BOLD}{Colors.BLUE}{text}{Colors.RESET}")
 
 
 def print_success(text):
     """Print success message"""
-    print(f"{Colors.GREEN}✅ {text}{Colors.RESET}")
+    print(f"{Colors.GREEN}✓ {text}{Colors.RESET}")
 
 
 def print_error(text):
     """Print error message"""
-    print(f"{Colors.RED}❌ {text}{Colors.RESET}")
+    print(f"{Colors.RED}✗ {text}{Colors.RESET}")
 
 
 def print_warning(text):
     """Print warning message"""
-    print(f"{Colors.YELLOW}⚠️  {text}{Colors.RESET}")
+    print(f"{Colors.YELLOW}△ {text}{Colors.RESET}")
 
 
 def print_info(text):
     """Print info message"""
-    print(f"{Colors.BLUE}ℹ️  {text}{Colors.RESET}")
+    print(f"{Colors.BLUE}› {text}{Colors.RESET}")
 
 
 def check_env_var(var_name, required=True):
@@ -120,7 +118,7 @@ def test_telegram_config():
             print_info("Sending test message...")
             bot.send_message(
                 chat_id,
-                "🤖 Timeline Forwarder Bot - Configuration Test\n\nThis is a test message. Your bot is configured correctly!",
+                "Timeline Forwarder Bot - Configuration Test\n\nThis is a test message. Your bot is configured correctly!",
             )
             print_success("Test message sent successfully!")
 
@@ -237,8 +235,7 @@ def test_dependencies():
 
 def main():
     """Main test function"""
-    print(f"\n{Colors.BOLD}Timeline Forwarder Bot - Configuration Test{Colors.RESET}")
-    print(f"{Colors.BOLD}{'=' * 60}{Colors.RESET}\n")
+    print(f"{Colors.BOLD}Configuration check{Colors.RESET}")
 
     results = {}
 
@@ -278,14 +275,14 @@ def main():
     mastodon_ok = results["mastodon"] is True
 
     if telegram_ok and mastodon_ok:
-        print_success("✨ All tests passed! You're ready to run the bot.")
+        print_success("All tests passed! You're ready to run the bot.")
         print()
         print_info("Start the bot with:")
         print(f"  {Colors.BOLD}uv run run_bot.py{Colors.RESET}")
         print()
         return 0
     else:
-        print_error("❌ Some tests failed. Please fix the issues above.")
+        print_error("Some tests failed. Please fix the issues above.")
         print()
         if not telegram_ok:
             print_info("Fix Telegram configuration first")

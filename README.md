@@ -14,14 +14,10 @@ This installs the locked dependencies in `.venv` using Python 3.9 or later. No m
 
 1. Create a Telegram bot with [@BotFather](https://t.me/BotFather). Add it to the destination chat, give it permission to post, and note the chat ID.
 2. In your Mastodon account, go to **Settings → Development → New application**. Create an access token with `read:statuses` for timeline access and `read:accounts` for the configuration check.
-3. Create a `.env` file in the repository root with your values:
+3. Copy [`.env.example`](.env.example) to `.env` and replace the placeholders with your values:
 
-   ```env
-   TELEGRAM_BOT_TOKEN=your_telegram_bot_token
-   TELEGRAM_CHAT_ID=-1001234567890
-   MASTODON_INSTANCE=https://mastodon.social
-   MASTODON_ACCESS_TOKEN=your_mastodon_access_token
-   POLL_INTERVAL=60
+   ```sh
+   cp .env.example .env
    ```
 
 Use the URL of your own Mastodon instance. `POLL_INTERVAL` is optional and defaults to 60 seconds. Keep `.env` out of version control. The bot does not filter posts by Mastodon visibility, so use a destination chat whose members are allowed to see the forwarded posts.

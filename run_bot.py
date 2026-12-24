@@ -1,14 +1,10 @@
 #!/usr/bin/env python3
 """
-Unified Timeline Forwarder Bot Launcher
-
-This script provides a unified way to run the timeline forwarder bot
-with support for multiple social media platforms.
+Mastodon Timeline Forwarder Bot Launcher
 
 Usage:
-    python run_bot.py --platform mastodon
-    python run_bot.py --platform twitter
-    python run_bot.py --platform mastodon --env-file .env
+    python run_bot.py
+    python run_bot.py --env-file .env
 """
 
 import argparse
@@ -85,50 +81,13 @@ def create_mastodon_monitor():
     return MastodonTimelineMonitor(instance, access_token)
 
 
-def create_twitter_monitor(use_v1: bool = True):
-    """Create and return a Twitter timeline monitor"""
-    try:
-        from twitter_monitor import create_twitter_monitor as twitter_factory
-    except ImportError:
-        logger.error(
-            "Twitter support requires additional dependencies. "
-            "Install them with: pip install tweepy"
-        )
-        sys.exit(1)
-
-    try:
-        logger.info("Connecting to Twitter/X...")
-        return twitter_factory(use_v1=use_v1)
-    except ValueError as e:
-        logger.error(f"Twitter configuration error: {e}")
-        logger.error(
-            "Make sure you have set: TWITTER_API_KEY, TWITTER_API_SECRET, "
-            "TWITTER_ACCESS_TOKEN, TWITTER_ACCESS_TOKEN_SECRET"
-        )
-        sys.exit(1)
-
-
-def run_bot(
-    platform: str,
-    poll_interval: int = 60,
-    twitter_api_version: str = "v1",
-    skip_existing: bool = True,
-):
+def run_bot(poll_interval: int = 60, skip_existing: bool = True):
     """Main function to run the bot"""
 
     # Validate Telegram configuration
     telegram_token, target_chat_id = validate_telegram_config()
 
-    # Create the appropriate timeline monitor
-    if platform == "mastodon":
-        timeline_monitor = create_mastodon_monitor()
-    elif platform == "twitter":
-        use_v1 = twitter_api_version == "v1"
-        timeline_monitor = create_twitter_monitor(use_v1=use_v1)
-    else:
-        logger.error(f"Unsupported platform: {platform}")
-        logger.error("Supported platforms: mastodon, twitter")
-        sys.exit(1)
+    timeline_monitor = create_mastodon_monitor()
 
     # Initialize the Telegram bot
     logger.info("Initializing Telegram bot...")
@@ -136,7 +95,7 @@ def run_bot(
 
     # Start monitoring (runs in main thread)
     logger.info(f"Starting timeline monitoring (checking every {poll_interval}s)...")
-    logger.info(f"Forwarding {platform} posts to chat ID: {target_chat_id}")
+    logger.info(f"Forwarding Mastodon posts to chat ID: {target_chat_id}")
     logger.info("Press Ctrl+C to stop the bot.")
 
     try:
@@ -150,56 +109,35 @@ def run_bot(
 def main():
     """Parse arguments and run the bot"""
     parser = argparse.ArgumentParser(
-        description="Timeline Forwarder Bot - Forward social media posts to Telegram",
+        description="Timeline Forwarder Bot - Forward Mastodon posts to Telegram",
         formatter_class=argparse.RawDescriptionHelpFormatter,
         epilog="""
 Examples:
-  # Run with Mastodon
-  python run_bot.py --platform mastodon
-
-  # Run with Twitter using API v1.1
-  python run_bot.py --platform twitter
-
-  # Run with Twitter using API v2 (requires elevated access)
-  python run_bot.py --platform twitter --twitter-api v2
+  # Run the bot
+  python run_bot.py
 
   # Load configuration from custom .env file
-  python run_bot.py --platform mastodon --env-file production.env
+  python run_bot.py --env-file production.env
 
   # Custom poll interval (in seconds)
-  python run_bot.py --platform mastodon --interval 120
+  python run_bot.py --interval 120
 
   # Forward all existing posts on first run (no skip)
-  python run_bot.py --platform mastodon --no-skip-existing
+  python run_bot.py --no-skip-existing
 
 Environment Variables:
-  Required for all platforms:
+  Required:
     TELEGRAM_BOT_TOKEN     - Your Telegram bot token
     TELEGRAM_CHAT_ID       - Target chat/group ID
-
-  For Mastodon:
     MASTODON_INSTANCE      - Instance URL (default: https://mastodon.social)
     MASTODON_ACCESS_TOKEN  - Your Mastodon access token
 
-  For Twitter/X:
-    TWITTER_API_KEY              - Twitter API key
-    TWITTER_API_SECRET           - Twitter API secret
-    TWITTER_ACCESS_TOKEN         - Twitter access token
-    TWITTER_ACCESS_TOKEN_SECRET  - Twitter access token secret
-    TWITTER_BEARER_TOKEN         - Twitter bearer token (for API v2 only)
 
   Optional:
     POLL_INTERVAL          - Seconds between timeline checks (default: 60)
         """,
     )
 
-    parser.add_argument(
-        "--platform",
-        type=str,
-        required=True,
-        choices=["mastodon", "twitter"],
-        help="Social media platform to monitor",
-    )
 
     parser.add_argument(
         "--env-file",
@@ -213,13 +151,6 @@ Environment Variables:
         help="Poll interval in seconds (default: from POLL_INTERVAL env or 60)",
     )
 
-    parser.add_argument(
-        "--twitter-api",
-        type=str,
-        choices=["v1", "v2"],
-        default="v1",
-        help="Twitter API version to use (default: v1)",
-    )
 
     parser.add_argument("--verbose", action="store_true", help="Enable verbose logging")
 
@@ -248,16 +179,15 @@ Environment Variables:
     print("=" * 60)
     print("  Timeline Forwarder Bot for Telegram")
     print("=" * 60)
-    print(f"Platform: {args.platform}")
+
     print(f"Poll interval: {poll_interval} seconds")
     print(f"Skip existing posts: {skip_existing}")
-    if args.platform == "twitter":
-        print(f"Twitter API version: {args.twitter_api}")
+
     print("=" * 60)
     print()
 
     # Run the bot
-    run_bot(args.platform, poll_interval, args.twitter_api, skip_existing)
+    run_bot(poll_interval, skip_existing)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ before running the main bot. It checks:
 - Environment variables are set
 - API credentials are valid
 - Telegram bot can connect
-- Social media API can connect
+- Mastodon API can connect
 - Target chat is accessible
 
 Run this before starting the bot to catch configuration issues early.
@@ -152,7 +152,7 @@ def test_mastodon_config():
     token_ok = check_env_var("MASTODON_ACCESS_TOKEN", required=False)
 
     if not token_ok:
-        print_warning("Mastodon not configured (skip if using Twitter)")
+        print_warning("Mastodon not configured")
         return None
 
     try:
@@ -208,56 +208,6 @@ def test_mastodon_config():
         return False
 
 
-def test_twitter_config():
-    """Test Twitter configuration"""
-    print_header("Testing Twitter Configuration")
-
-    api_key_ok = check_env_var("TWITTER_API_KEY", required=False)
-    api_secret_ok = check_env_var("TWITTER_API_SECRET", required=False)
-    access_token_ok = check_env_var("TWITTER_ACCESS_TOKEN", required=False)
-    access_secret_ok = check_env_var("TWITTER_ACCESS_TOKEN_SECRET", required=False)
-    check_env_var("TWITTER_BEARER_TOKEN", required=False)
-
-    if not all([api_key_ok, api_secret_ok, access_token_ok, access_secret_ok]):
-        print_warning("Twitter not configured (skip if using Mastodon)")
-        return None
-
-    try:
-        import tweepy
-
-        print_info("Testing Twitter API connection...")
-
-        api_key = os.getenv("TWITTER_API_KEY")
-        api_secret = os.getenv("TWITTER_API_SECRET")
-        access_token = os.getenv("TWITTER_ACCESS_TOKEN")
-        access_secret = os.getenv("TWITTER_ACCESS_TOKEN_SECRET")
-
-        # Try API v1.1 first (more compatible)
-        auth = tweepy.OAuth1UserHandler(
-            api_key, api_secret, access_token, access_secret
-        )
-        api = tweepy.API(auth)
-
-        me = api.verify_credentials()
-        print_success(f"Connected as: @{me.screen_name} ({me.name})")
-        print_success(f"Followers: {me.followers_count}, Following: {me.friends_count}")
-
-        # Test timeline access
-        print_info("Testing timeline access...")
-        timeline = api.home_timeline(count=1)
-        print_success("Timeline accessible")
-
-        return True
-
-    except ImportError:
-        print_error("tweepy not installed")
-        print_info("Install it with: pip install tweepy")
-        return False
-    except Exception as e:
-        print_error(f"Twitter connection failed: {e}")
-        print_info("Make sure your API credentials are correct")
-        return False
-
 
 def test_dependencies():
     """Test if all required dependencies are installed"""
@@ -267,7 +217,6 @@ def test_dependencies():
         "pyTelegramBotAPI": "telebot",
         "requests": "requests",
         "python-dotenv": "dotenv",
-        "tweepy": "tweepy",
     }
 
     all_ok = True
@@ -276,7 +225,7 @@ def test_dependencies():
             __import__(module)
             print_success(f"{name} installed")
         except ImportError:
-            if name in ["python-dotenv", "tweepy"]:
+            if name == "python-dotenv":
                 print_warning(f"{name} not installed (optional)")
             else:
                 print_error(f"{name} not installed (required)")
@@ -298,9 +247,8 @@ def main():
     # Test Telegram
     results["telegram"] = test_telegram_config()
 
-    # Test social media platforms
+    # Test Mastodon
     results["mastodon"] = test_mastodon_config()
-    results["twitter"] = test_twitter_config()
 
     # Summary
     print_header("Test Summary")
@@ -322,35 +270,26 @@ def main():
     else:
         print_info("Mastodon: Not configured")
 
-    if results["twitter"] is True:
-        print_success("Twitter: OK")
-    elif results["twitter"] is False:
-        print_error("Twitter: FAILED")
-    else:
-        print_info("Twitter: Not configured")
 
     # Final verdict
     print()
     telegram_ok = results["telegram"]
-    platform_ok = results["mastodon"] is True or results["twitter"] is True
+    mastodon_ok = results["mastodon"] is True
 
-    if telegram_ok and platform_ok:
+    if telegram_ok and mastodon_ok:
         print_success("✨ All tests passed! You're ready to run the bot.")
         print()
         print_info("Start the bot with:")
-        if results["mastodon"] is True:
-            print(f"  {Colors.BOLD}python run_bot.py --platform mastodon{Colors.RESET}")
-        if results["twitter"] is True:
-            print(f"  {Colors.BOLD}python run_bot.py --platform twitter{Colors.RESET}")
+        print(f"  {Colors.BOLD}python run_bot.py{Colors.RESET}")
         print()
         return 0
     else:
         print_error("❌ Some tests failed. Please fix the issues above.")
         print()
         if not telegram_ok:
-            print_info("Fix Telegram configuration first (required for all platforms)")
-        if not platform_ok:
-            print_info("Configure at least one platform (Mastodon or Twitter)")
+            print_info("Fix Telegram configuration first")
+        if not mastodon_ok:
+            print_info("Fix Mastodon configuration")
         print()
         return 1
 

@@ -120,52 +120,6 @@ run_test() {
     fi
 }
 
-# Show platform selection menu
-select_platform() {
-    echo ""
-    echo "Select platform to monitor:"
-    echo "  1) Mastodon"
-    echo "  2) Twitter/X (API v1.1)"
-    echo "  3) Twitter/X (API v2)"
-    echo "  4) Run configuration test only"
-    echo "  5) Exit"
-    echo ""
-
-    while true; do
-        read -p "Enter choice (1-5): " choice
-        case $choice in
-            1)
-                PLATFORM="mastodon"
-                TWITTER_API=""
-                break
-                ;;
-            2)
-                PLATFORM="twitter"
-                TWITTER_API="--twitter-api v1"
-                break
-                ;;
-            3)
-                PLATFORM="twitter"
-                TWITTER_API="--twitter-api v2"
-                break
-                ;;
-            4)
-                print_banner
-                print_info "Running configuration test..."
-                python3 test_config.py
-                exit $?
-                ;;
-            5)
-                print_info "Exiting..."
-                exit 0
-                ;;
-            *)
-                print_error "Invalid choice. Please enter 1-5."
-                ;;
-        esac
-    done
-}
-
 # Get poll interval
 get_poll_interval() {
     echo ""
@@ -225,7 +179,6 @@ start_bot() {
     fi
 
     print_info "Starting bot..."
-    print_info "Platform: $PLATFORM"
     print_info "Poll interval: ${INTERVAL}s"
     if [ -n "$SKIP_EXISTING_FLAG" ]; then
         print_info "Skip existing: No (will forward all posts)"
@@ -239,7 +192,7 @@ start_bot() {
     echo ""
 
     # Build command
-    CMD="python3 run_bot.py --platform $PLATFORM --interval $INTERVAL $TWITTER_API $SKIP_EXISTING_FLAG"
+    CMD="python3 run_bot.py --interval $INTERVAL $SKIP_EXISTING_FLAG"
 
     # Run the bot
     exec $CMD
@@ -261,9 +214,6 @@ main() {
     if [[ $REPLY =~ ^[Yy]$ ]]; then
         run_test
     fi
-
-    # Platform selection
-    select_platform
 
     # Get poll interval
     get_poll_interval
@@ -288,9 +238,7 @@ if [ "$1" == "--help" ] || [ "$1" == "-h" ]; then
     echo "Options:"
     echo "  --help, -h        Show this help message"
     echo "  --test            Run configuration test only"
-    echo "  --mastodon        Start with Mastodon (skip menu)"
-    echo "  --twitter         Start with Twitter v1.1 (skip menu)"
-    echo "  --twitter-v2      Start with Twitter v2 (skip menu)"
+    echo "  --start [seconds] Start without prompts (optional poll interval)"
     echo ""
     echo "Without options, the script will guide you through setup interactively."
     echo ""
@@ -302,29 +250,7 @@ elif [ "$1" == "--test" ]; then
     check_env_file
     python3 test_config.py
     exit $?
-elif [ "$1" == "--mastodon" ]; then
-    PLATFORM="mastodon"
-    TWITTER_API=""
-    INTERVAL=${2:-60}
-    SKIP_EXISTING_FLAG=""
-    print_banner
-    check_python
-    check_dependencies
-    check_env_file
-    start_bot
-elif [ "$1" == "--twitter" ]; then
-    PLATFORM="twitter"
-    TWITTER_API="--twitter-api v1"
-    INTERVAL=${2:-60}
-    SKIP_EXISTING_FLAG=""
-    print_banner
-    check_python
-    check_dependencies
-    check_env_file
-    start_bot
-elif [ "$1" == "--twitter-v2" ]; then
-    PLATFORM="twitter"
-    TWITTER_API="--twitter-api v2"
+elif [ "$1" == "--start" ]; then
     INTERVAL=${2:-60}
     SKIP_EXISTING_FLAG=""
     print_banner

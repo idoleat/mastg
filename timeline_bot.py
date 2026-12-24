@@ -9,9 +9,6 @@ all posts to a specified Telegram group chat. It includes:
 - Content warning expansion
 - Support for reposts/boosts
 - Reply detection and context
-
-You can adapt this for other platforms (Twitter/X, Bluesky, etc.) by modifying
-the timeline fetching logic.
 """
 
 import logging
@@ -33,7 +30,7 @@ logger = logging.getLogger(__name__)
 
 
 class Post:
-    """Generic post structure for any social media platform"""
+    """A post from the Mastodon timeline"""
 
     def __init__(
         self,
@@ -457,4 +454,4 @@ class TimelineForwarderBot:
 
 
 # This module is meant to be imported and used by run_bot.py
-# Run the bot using: python run_bot.py --platform mastodon
+# Run the bot using: python run_bot.py

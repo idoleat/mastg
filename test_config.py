@@ -137,7 +137,7 @@ def test_telegram_config():
 
     except ImportError:
         print_error("pyTelegramBotAPI not installed")
-        print_info("Install it with: pip install pyTelegramBotAPI")
+        print_info("Run 'uv sync' from the repository root.")
         return False
     except Exception as e:
         print_error(f"Telegram connection failed: {e}")
@@ -201,7 +201,7 @@ def test_mastodon_config():
 
     except ImportError:
         print_error("requests library not installed")
-        print_info("Install it with: pip install requests")
+        print_info("Run 'uv sync' from the repository root.")
         return False
     except Exception as e:
         print_error(f"Mastodon connection failed: {e}")
@@ -280,7 +280,7 @@ def main():
         print_success("✨ All tests passed! You're ready to run the bot.")
         print()
         print_info("Start the bot with:")
-        print(f"  {Colors.BOLD}python run_bot.py{Colors.RESET}")
+        print(f"  {Colors.BOLD}uv run run_bot.py{Colors.RESET}")
         print()
         return 0
     else:

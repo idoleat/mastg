@@ -3,8 +3,8 @@
 Mastodon Timeline Forwarder Bot Launcher
 
 Usage:
-    python run_bot.py
-    python run_bot.py --env-file .env
+    uv run run_bot.py
+    uv run run_bot.py --env-file .env
 """
 
 import argparse
@@ -37,7 +37,7 @@ def load_environment(env_file: Optional[str] = None):
         if not DOTENV_AVAILABLE:
             logger.error(
                 "python-dotenv is required to load .env files. "
-                "Install it with: pip install python-dotenv"
+                "Run 'uv sync' from the repository root."
             )
             sys.exit(1)
 
@@ -114,16 +114,16 @@ def main():
         epilog="""
 Examples:
   # Run the bot
-  python run_bot.py
+  uv run run_bot.py
 
   # Load configuration from custom .env file
-  python run_bot.py --env-file production.env
+  uv run run_bot.py --env-file production.env
 
   # Custom poll interval (in seconds)
-  python run_bot.py --interval 120
+  uv run run_bot.py --interval 120
 
   # Forward all existing posts on first run (no skip)
-  python run_bot.py --no-skip-existing
+  uv run run_bot.py --no-skip-existing
 
 Environment Variables:
   Required:

@@ -4,11 +4,13 @@ Polls your Mastodon home timeline and forwards new posts to a Telegram chat, inc
 
 ## Setup
 
-From the repository root, install the dependencies with Python 3.9 or later:
+[Install uv](https://docs.astral.sh/uv/getting-started/installation/), then run from the repository root:
 
 ```sh
-python -m pip install -r requirements.txt
+uv sync --locked
 ```
+
+This installs the locked dependencies in `.venv` using Python 3.9 or later. No manual activation is needed.
 
 1. Create a Telegram bot with [@BotFather](https://t.me/BotFather). Add it to the destination chat, give it permission to post, and note the chat ID.
 2. In your Mastodon account, go to **Settings → Development → New application**. Create an access token with `read:statuses` for timeline access and `read:accounts` for the configuration check.
@@ -27,13 +29,13 @@ Use the URL of your own Mastodon instance. `POLL_INTERVAL` is optional and defau
 ## Run
 
 ```sh
-python test_config.py
-python run_bot.py
+uv run test_config.py
+uv run run_bot.py
 ```
 
 The configuration check contacts both services and sends a test message to the destination chat. Stop the bot with `Ctrl+C`.
 
-By default, the bot skips recent posts already on the timeline at startup. To also forward up to 20 posts from the initial poll, run `python run_bot.py --no-skip-existing`. The bot does not retain its seen-post history across restarts. Run `python run_bot.py --help` for all options.
+By default, the bot skips recent posts already on the timeline at startup. To also forward up to 20 posts from the initial poll, run `uv run run_bot.py --no-skip-existing`. The bot does not retain its seen-post history across restarts. Run `uv run run_bot.py --help` for all options.
 
 ## Troubleshooting
 

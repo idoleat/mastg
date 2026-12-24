@@ -42,37 +42,11 @@ print_banner() {
     echo ""
 }
 
-# Check if Python is installed
-check_python() {
-    if ! command -v python3 &> /dev/null; then
-        print_error "Python 3 is not installed"
-        echo "Please install Python 3.9 or higher"
+check_uv() {
+    if ! command -v uv &> /dev/null; then
+        print_error "uv is not installed"
+        echo "Install uv: https://docs.astral.sh/uv/getting-started/installation/"
         exit 1
-    fi
-
-    PYTHON_VERSION=$(python3 --version | cut -d' ' -f2)
-    print_success "Python $PYTHON_VERSION found"
-}
-
-# Check if dependencies are installed
-check_dependencies() {
-    print_info "Checking dependencies..."
-
-    if ! python3 -c "import telebot" 2>/dev/null; then
-        print_warning "Dependencies not installed"
-        echo ""
-        read -p "Install dependencies now? (y/n) " -n 1 -r
-        echo ""
-        if [[ $REPLY =~ ^[Yy]$ ]]; then
-            print_info "Installing dependencies..."
-            pip3 install -r requirements.txt
-            print_success "Dependencies installed"
-        else
-            print_error "Cannot run without dependencies"
-            exit 1
-        fi
-    else
-        print_success "Dependencies installed"
     fi
 }
 
@@ -106,11 +80,7 @@ check_env_file() {
 run_test() {
     print_info "Running configuration test..."
     echo ""
-    python3 test_config.py
-    TEST_EXIT_CODE=$?
-    echo ""
-
-    if [ $TEST_EXIT_CODE -ne 0 ]; then
+    if ! uv run test_config.py; then
         print_error "Configuration test failed"
         read -p "Do you want to continue anyway? (y/n) " -n 1 -r
         echo ""
@@ -191,11 +161,11 @@ start_bot() {
     echo "============================================================"
     echo ""
 
-    # Build command
-    CMD="python3 run_bot.py --interval $INTERVAL $SKIP_EXISTING_FLAG"
-
-    # Run the bot
-    exec $CMD
+    local args=(run_bot.py --interval "$INTERVAL")
+    if [ -n "$SKIP_EXISTING_FLAG" ]; then
+        args+=("$SKIP_EXISTING_FLAG")
+    fi
+    exec uv run "${args[@]}"
 }
 
 # Main script
@@ -203,8 +173,7 @@ main() {
     print_banner
 
     # Perform checks
-    check_python
-    check_dependencies
+    check_uv
     check_env_file
 
     # Ask if user wants to run test
@@ -245,17 +214,14 @@ if [ "$1" == "--help" ] || [ "$1" == "-h" ]; then
     exit 0
 elif [ "$1" == "--test" ]; then
     print_banner
-    check_python
-    check_dependencies
+    check_uv
     check_env_file
-    python3 test_config.py
-    exit $?
+    exec uv run test_config.py
 elif [ "$1" == "--start" ]; then
     INTERVAL=${2:-60}
     SKIP_EXISTING_FLAG=""
     print_banner
-    check_python
-    check_dependencies
+    check_uv
     check_env_file
     start_bot
 else

@@ -454,4 +454,4 @@ class TimelineForwarderBot:
 
 
 # This module is meant to be imported and used by run_bot.py
-# Run the bot using: python run_bot.py
+# Run the bot using: uv run run_bot.py

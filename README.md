@@ -24,7 +24,7 @@ This installs the locked dependencies in `.venv` using Python 3.9 or later. No m
    POLL_INTERVAL=60
    ```
 
-Use the URL of your own Mastodon instance. `POLL_INTERVAL` is optional and defaults to 60 seconds. Keep `.env` out of version control and use a destination chat whose members are allowed to see the forwarded posts.
+Use the URL of your own Mastodon instance. `POLL_INTERVAL` is optional and defaults to 60 seconds. Keep `.env` out of version control. The bot does not filter posts by Mastodon visibility, so use a destination chat whose members are allowed to see the forwarded posts.
 
 ## Run
 
@@ -35,7 +35,7 @@ uv run run_bot.py
 
 The configuration check contacts both services and sends a test message to the destination chat. Stop the bot with `Ctrl+C`.
 
-By default, the bot skips recent posts already on the timeline at startup. To also forward up to 20 posts from the initial poll, run `uv run run_bot.py --no-skip-existing`. The bot does not retain its seen-post history across restarts. Run `uv run run_bot.py --help` for all options.
+By default, the bot skips recent posts already on the timeline at startup. To also forward up to 20 posts from the initial poll, run `uv run run_bot.py --no-skip-existing`. The bot checks the latest 20 posts per poll and retries failed sends while the post is still in that window. Seen-post history is not saved across restarts. Run `uv run run_bot.py --help` for all options.
 
 ## Troubleshooting
 

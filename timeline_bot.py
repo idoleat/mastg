@@ -11,16 +11,16 @@ all posts to a specified Telegram group chat. It includes:
 - Reply detection and context
 """
 
+import html
 import logging
-import os
-import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import List, Optional, Set
 
 import requests
 import telebot
 from telebot import types
+from telebot.apihelper import ApiTelegramException
 
 # Configure logging
 logging.basicConfig(
@@ -66,12 +66,11 @@ class MastodonTimelineMonitor:
 
     def __init__(self, instance_url: str, access_token: str):
         self.instance_url = instance_url.rstrip("/")
-        self.access_token = access_token
         self.headers = {"Authorization": f"Bearer {access_token}"}
         self.seen_posts: Set[str] = set()
 
-    def fetch_timeline(self, limit: int = 20) -> List[Post]:
-        """Fetch posts from home timeline"""
+    def fetch_timeline(self, limit: int = 20) -> Optional[List[Post]]:
+        """Fetch unseen home timeline posts, or return None if the poll fails."""
         try:
             url = f"{self.instance_url}/api/v1/timelines/home"
             params = {"limit": limit}
@@ -82,27 +81,28 @@ class MastodonTimelineMonitor:
             response.raise_for_status()
 
             statuses = response.json()
+            if not isinstance(statuses, list):
+                logger.error("Expected a list of statuses from the home timeline")
+                return None
+
             posts = []
-
             for status in statuses:
+                if not isinstance(status, dict) or status.get("id") in self.seen_posts:
+                    continue
                 post = self._parse_status(status)
-                if post and post.post_id not in self.seen_posts:
+                if post is not None:
                     posts.append(post)
-                    self.seen_posts.add(post.post_id)
-
             return posts
 
         except requests.RequestException as e:
             logger.error(f"Error fetching timeline: {e}")
-            return []
+            return None
 
     def _parse_status(self, status: dict) -> Optional[Post]:
         """Parse a Mastodon status into a Post object"""
         try:
-            from datetime import datetime, timedelta
-
             post_id = status["id"]
-            url = status["url"]
+            url = status.get("url") or f"{self.instance_url}/web/statuses/{post_id}"
 
             # Parse and format the timestamp (UTC+8)
             created_at_str = status["created_at"]
@@ -132,7 +132,10 @@ class MastodonTimelineMonitor:
                 )
                 content_warning = original.get("spoiler_text", "")
                 media_urls = self._extract_media(original)
-                url = original["url"]
+                url = (
+                    original.get("url")
+                    or f"{self.instance_url}/web/statuses/{original['id']}"
+                )
                 # Check if the boosted post is a reply
                 is_reply = original.get("in_reply_to_id") is not None
                 reply_to_id = original.get("in_reply_to_id")
@@ -217,8 +220,6 @@ class MastodonTimelineMonitor:
         text = re.sub("<.*?>", "", text)
 
         # Decode HTML entities
-        import html
-
         text = html.unescape(text)
         return text.strip()
 
@@ -228,27 +229,19 @@ class TimelineForwarderBot:
 
     def __init__(self, telegram_token: str, target_chat_id: str, timeline_monitor):
         self.bot = telebot.TeleBot(telegram_token)
+        self.telegram_token = telegram_token
         self.target_chat_id = target_chat_id
         self.timeline_monitor = timeline_monitor
         self.running = False
 
-        # Register handlers
-        self._register_handlers()
-
-    def _register_handlers(self):
-        """Register bot command handlers (currently disabled - bot only forwards)"""
-        pass
-
     def format_post_message(self, post: Post) -> str:
         """Format a post for Telegram message using HTML"""
-        import html
-
         lines = []
 
         # Reply indicator
         if post.is_reply and post.reply_to_url:
             lines.append(
-                f'💬 <b>Reply to <a href="{post.reply_to_url}">this post</a></b>'
+                f'💬 <b>Reply to <a href="{html.escape(post.reply_to_url)}">this post</a></b>'
             )
             lines.append("")
 
@@ -283,7 +276,7 @@ class TimelineForwarderBot:
             lines.append("")
 
         # Link to original post
-        lines.append(f'<a href="{post.url}">View original post</a>')
+        lines.append(f'<a href="{html.escape(post.url)}">View original post</a>')
 
         # Timestamp
         if post.created_at:
@@ -291,121 +284,85 @@ class TimelineForwarderBot:
 
         return "\n".join(lines)
 
-    def download_media(self, url: str) -> Optional[bytes]:
-        """Download media file from URL"""
-        try:
-            response = requests.get(url, timeout=30)
-            response.raise_for_status()
-            return response.content
-        except Exception as e:
-            logger.error(f"Error downloading media from {url}: {e}")
-            return None
-
-    def forward_post(self, post: Post):
-        """Forward a single post to the Telegram group"""
+    def forward_post(self, post: Post) -> bool:
+        """Return whether the post text reached Telegram, with or without media."""
         try:
             message_text = self.format_post_message(post)
-
-            # If there are media attachments, send them with the message
-            if post.media_urls:
-                self._send_post_with_media(post, message_text)
-            else:
-                # Send text-only message
-                self.bot.send_message(
-                    self.target_chat_id,
-                    message_text,
-                    parse_mode="HTML",
-                    disable_web_page_preview=False,
-                )
-
-            logger.info(f"Forwarded post {post.post_id} from {post.author}")
-
+            if not self._send_media(post, message_text):
+                self._send_text(message_text)
         except Exception as e:
-            logger.error(f"Error forwarding post {post.post_id}: {e}")
-            # Try sending without markdown if formatting fails
+            logger.error(
+                "Error forwarding post %s: %s", post.post_id, self._safe_error(e)
+            )
+            return False
+
+        logger.info("Forwarded post %s from %s", post.post_id, post.author)
+        return True
+
+    def _send_text(self, message_text: str):
+        self.bot.send_message(self.target_chat_id, message_text, parse_mode="HTML")
+
+    def _safe_error(self, error: Exception) -> str:
+        return str(error).replace(self.telegram_token, "[redacted]")
+
+    def _send_media(self, post: Post, message_text: str) -> bool:
+        """Send the attachments and report whether the text was also sent."""
+        if not post.media_urls:
+            return False
+
+        media_types = {
+            "image": (types.InputMediaPhoto, self.bot.send_photo),
+            "video": (types.InputMediaVideo, self.bot.send_video),
+            "gifv": (types.InputMediaVideo, self.bot.send_video),
+            "audio": (types.InputMediaAudio, self.bot.send_audio),
+        }
+        visual, audio = [], []
+        for media in post.media_urls:
+            if media["type"] in media_types:
+                group = audio if media["type"] == "audio" else visual
+                group.append(media)
+            else:
+                logger.warning("Unknown media type: %s", media["type"])
+
+        # Count markup too for a conservative estimate of Telegram's caption limit.
+        caption_fits = len(message_text.encode("utf-16-le")) <= 2 * 1024
+        text_sent = bool(visual or audio) and not caption_fits
+        if text_sent:
+            self._send_text(message_text)
+        for group in (visual, audio):
+            if not group:
+                continue
+            caption = message_text if caption_fits and not text_sent else None
             try:
-                self.bot.send_message(
-                    self.target_chat_id, f"Error formatting post. Link: {post.url}"
-                )
-            except:
-                pass
-
-    def _send_post_with_media(self, post: Post, message_text: str):
-        """Send post with media attachments"""
-        media_group = []
-        single_media = None
-
-        for idx, media in enumerate(
-            post.media_urls[:10]
-        ):  # Telegram limit: 10 media per group
-            media_type = media["type"]
-            media_url = media["url"]
-            caption = message_text if idx == 0 else None
-
-            try:
-                if media_type == "image":
-                    media_obj = types.InputMediaPhoto(
-                        media_url, caption=caption, parse_mode="HTML"
+                if len(group) == 1:
+                    media = group[0]
+                    _, send = media_types[media["type"]]
+                    send(
+                        self.target_chat_id, media["url"], caption=caption, parse_mode="HTML"
                     )
-                    media_group.append(media_obj)
-                elif media_type in ["video", "gifv"]:
-                    media_obj = types.InputMediaVideo(
-                        media_url, caption=caption, parse_mode="HTML"
-                    )
-                    media_group.append(media_obj)
-                elif media_type == "audio":
-                    # Audio can't be in media group, send separately
-                    if not single_media:
-                        single_media = ("audio", media_url)
                 else:
-                    logger.warning(f"Unknown media type: {media_type}")
-
+                    album = [
+                        media_types[media["type"]][0](
+                            media["url"],
+                            caption=caption if i == 0 else None,
+                            parse_mode="HTML",
+                        )
+                        for i, media in enumerate(group[:10])
+                    ]
+                    self.bot.send_media_group(self.target_chat_id, album)
+                text_sent = text_sent or caption is not None
             except Exception as e:
-                logger.error(f"Error preparing media {media_url}: {e}")
-
-        # Send media group if we have multiple images/videos
-        if len(media_group) > 1:
-            try:
-                self.bot.send_media_group(self.target_chat_id, media_group)
-            except Exception as e:
-                logger.error(f"Error sending media group: {e}")
-                # Fallback: send text message with link
-                self.bot.send_message(
-                    self.target_chat_id, message_text, parse_mode="HTML"
-                )
-        elif len(media_group) == 1:
-            # Send single media item
-            try:
-                media = media_group[0]
-                if isinstance(media, types.InputMediaPhoto):
-                    self.bot.send_photo(
-                        self.target_chat_id,
-                        media.media,
-                        caption=message_text,
-                        parse_mode="HTML",
-                    )
-                elif isinstance(media, types.InputMediaVideo):
-                    self.bot.send_video(
-                        self.target_chat_id,
-                        media.media,
-                        caption=message_text,
-                        parse_mode="HTML",
-                    )
-            except Exception as e:
-                logger.error(f"Error sending single media: {e}")
-                self.bot.send_message(
-                    self.target_chat_id, message_text, parse_mode="HTML"
+                # A rejected attachment can fall back to text. A transport error
+                # may mean Telegram accepted the caption, so don't send it again now.
+                if not text_sent and not (
+                    isinstance(e, ApiTelegramException) and e.error_code == 400
+                ):
+                    raise
+                logger.warning(
+                    "Media for post %s was not confirmed: %s", post.post_id, self._safe_error(e)
                 )
 
-        # Send audio separately if present
-        if single_media and single_media[0] == "audio":
-            try:
-                self.bot.send_audio(self.target_chat_id, single_media[1])
-                self.bot.send_message(
-                    self.target_chat_id, message_text, parse_mode="HTML"
-                )
-            except Exception as e:
-                logger.error(f"Error sending audio: {e}")
+        return text_sent
 
     def start_monitoring(self, poll_interval: int = 60, skip_existing: bool = True):
         """Start monitoring timeline and forwarding posts
@@ -413,43 +370,32 @@ class TimelineForwarderBot:
         Args:
             poll_interval: Seconds between timeline checks
             skip_existing: If True, mark existing posts as seen without forwarding.
-                          If False, forward all existing posts on first run.
+                          If False, also forward posts from the initial poll.
         """
         self.running = True
-        logger.info("Starting timeline monitoring...")
-
-        if skip_existing:
-            # Initial fetch to populate seen posts (don't forward these)
-            logger.info("Fetching initial timeline to mark existing posts as seen...")
-            initial_posts = self.timeline_monitor.fetch_timeline(limit=40)
-            logger.info(f"Marked {len(initial_posts)} existing posts as seen")
-        else:
-            logger.info(
-                "Skip existing posts is disabled - will forward all posts including existing ones"
-            )
-
-        logger.info(
-            f"Now monitoring timeline. Will check every {poll_interval} seconds."
-        )
+        needs_baseline = skip_existing
+        monitor = self.timeline_monitor
 
         try:
             while self.running:
-                # Fetch new posts
-                new_posts = self.timeline_monitor.fetch_timeline(limit=20)
+                posts = monitor.fetch_timeline(limit=40 if needs_baseline else 20)
+                if posts is not None:
+                    if needs_baseline:
+                        monitor.seen_posts.update(post.post_id for post in posts)
+                        logger.info("Skipped %s existing posts", len(posts))
+                        needs_baseline = False
+                        continue
 
-                # Forward new posts (in chronological order - oldest first)
-                for post in reversed(new_posts):
-                    self.forward_post(post)
-                    time.sleep(2)  # Rate limiting
+                    for post in reversed(posts):
+                        if post.post_id not in monitor.seen_posts:
+                            if self.forward_post(post):
+                                monitor.seen_posts.add(post.post_id)
+                            time.sleep(2)  # Rate limiting
 
-                # Wait before next check
                 time.sleep(poll_interval)
-
         except KeyboardInterrupt:
             logger.info("Stopping timeline monitoring...")
-            self.running = False
-        except Exception as e:
-            logger.error(f"Error in monitoring loop: {e}")
+        finally:
             self.running = False
 
 

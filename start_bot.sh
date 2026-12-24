@@ -97,7 +97,7 @@ get_poll_interval() {
     INTERVAL=${INTERVAL:-60}
 
     # Validate it's a number
-    if ! [[ "$INTERVAL" =~ ^[0-9]+$ ]]; then
+    if ! [[ "$INTERVAL" =~ ^[0-9]*[1-9][0-9]*$ ]]; then
         print_warning "Invalid interval, using default (60)"
         INTERVAL=60
     fi
@@ -112,7 +112,7 @@ get_skip_existing() {
     echo ""
     echo "On first run, should the bot skip existing posts?"
     echo "  Yes = Only forward new posts (recommended, prevents flooding)"
-    echo "  No  = Forward all existing posts from timeline (may flood chat)"
+    echo "  No  = Also forward posts from the initial poll"
     echo ""
 
     while true; do
@@ -126,7 +126,7 @@ get_skip_existing() {
                 ;;
             [Nn]*)
                 SKIP_EXISTING_FLAG="--no-skip-existing"
-                print_warning "Will forward ALL existing posts (may flood your chat!)"
+                print_warning "Will also forward posts from the initial poll"
                 break
                 ;;
             *)
@@ -140,18 +140,12 @@ get_skip_existing() {
 start_bot() {
     print_banner
 
-    # Load environment variables if using bash
-    if [ -f ".env" ]; then
-        set -a
-        source .env
-        set +a
-        print_success "Loaded environment from .env"
-    fi
-
     print_info "Starting bot..."
-    print_info "Poll interval: ${INTERVAL}s"
+    if [ -n "$INTERVAL" ]; then
+        print_info "Poll interval: ${INTERVAL}s"
+    fi
     if [ -n "$SKIP_EXISTING_FLAG" ]; then
-        print_info "Skip existing: No (will forward all posts)"
+        print_info "Skip existing: No (will forward posts from the initial poll)"
     else
         print_info "Skip existing: Yes (recommended)"
     fi
@@ -161,7 +155,10 @@ start_bot() {
     echo "============================================================"
     echo ""
 
-    local args=(run_bot.py --interval "$INTERVAL")
+    local args=(run_bot.py)
+    if [ -n "$INTERVAL" ]; then
+        args+=(--interval "$INTERVAL")
+    fi
     if [ -n "$SKIP_EXISTING_FLAG" ]; then
         args+=("$SKIP_EXISTING_FLAG")
     fi
@@ -218,11 +215,10 @@ elif [ "$1" == "--test" ]; then
     check_env_file
     exec uv run test_config.py
 elif [ "$1" == "--start" ]; then
-    INTERVAL=${2:-60}
+    INTERVAL=${2-}
     SKIP_EXISTING_FLAG=""
     print_banner
     check_uv
-    check_env_file
     start_bot
 else
     # Interactive mode

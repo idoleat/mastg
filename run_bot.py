@@ -122,18 +122,17 @@ Examples:
   # Custom poll interval (in seconds)
   uv run run_bot.py --interval 120
 
-  # Forward all existing posts on first run (no skip)
+  # Also forward the posts returned by the first poll
   uv run run_bot.py --no-skip-existing
 
 Environment Variables:
   Required:
     TELEGRAM_BOT_TOKEN     - Your Telegram bot token
     TELEGRAM_CHAT_ID       - Target chat/group ID
-    MASTODON_INSTANCE      - Instance URL (default: https://mastodon.social)
     MASTODON_ACCESS_TOKEN  - Your Mastodon access token
 
-
   Optional:
+    MASTODON_INSTANCE      - Instance URL (default: https://mastodon.social)
     POLL_INTERVAL          - Seconds between timeline checks (default: 60)
         """,
     )
@@ -157,20 +156,27 @@ Environment Variables:
     parser.add_argument(
         "--no-skip-existing",
         action="store_true",
-        help="Forward all existing posts on first run (may flood your chat)",
+        help="Also forward posts already present in the first poll",
     )
 
     args = parser.parse_args()
 
-    # Set logging level
     if args.verbose:
-        logging.getLogger().setLevel(logging.DEBUG)
+        # HTTP debug logs can contain the Telegram token in request URLs.
+        for name in (__name__, "timeline_bot"):
+            logging.getLogger(name).setLevel(logging.DEBUG)
 
     # Load environment variables
     load_environment(args.env_file)
 
-    # Determine poll interval
-    poll_interval = args.interval or int(os.getenv("POLL_INTERVAL", "60"))
+    poll_interval = args.interval
+    if poll_interval is None:
+        try:
+            poll_interval = int(os.getenv("POLL_INTERVAL", "60"))
+        except ValueError:
+            parser.error("POLL_INTERVAL must be a positive integer")
+    if poll_interval <= 0:
+        parser.error("--interval and POLL_INTERVAL must be positive integers")
 
     # Determine skip_existing setting
     skip_existing = not args.no_skip_existing

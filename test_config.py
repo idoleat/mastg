@@ -71,10 +71,8 @@ def check_env_var(var_name, required=True):
     """Check if an environment variable is set"""
     value = os.getenv(var_name)
     if value:
-        # Mask sensitive values
         if "TOKEN" in var_name or "SECRET" in var_name or "KEY" in var_name:
-            masked = value[:8] + "..." + value[-4:] if len(value) > 12 else "***"
-            print_success(f"{var_name} is set: {masked}")
+            print_success(f"{var_name} is set")
         else:
             print_success(f"{var_name} is set: {value}")
         return True
@@ -92,6 +90,7 @@ def test_telegram_config():
 
     token_ok = check_env_var("TELEGRAM_BOT_TOKEN", required=True)
     chat_id_ok = check_env_var("TELEGRAM_CHAT_ID", required=True)
+    token = os.getenv("TELEGRAM_BOT_TOKEN")
 
     if not (token_ok and chat_id_ok):
         print_error("Telegram configuration incomplete")
@@ -101,7 +100,7 @@ def test_telegram_config():
     try:
         import telebot
 
-        bot = telebot.TeleBot(os.getenv("TELEGRAM_BOT_TOKEN"))
+        bot = telebot.TeleBot(token)
 
         # Test bot connection
         print_info("Testing bot connection...")
@@ -126,7 +125,8 @@ def test_telegram_config():
             print_success("Test message sent successfully!")
 
         except Exception as e:
-            print_error(f"Cannot access chat: {e}")
+            details = str(e).replace(token, "[redacted]")
+            print_error(f"Cannot access chat: {details}")
             print_info("Make sure:")
             print_info("  1. The bot is added to the chat/group")
             print_info("  2. The bot has permission to send messages")
@@ -140,7 +140,8 @@ def test_telegram_config():
         print_info("Run 'uv sync' from the repository root.")
         return False
     except Exception as e:
-        print_error(f"Telegram connection failed: {e}")
+        details = str(e).replace(token, "[redacted]")
+        print_error(f"Telegram connection failed: {details}")
         return False
 
 
@@ -148,7 +149,7 @@ def test_mastodon_config():
     """Test Mastodon configuration"""
     print_header("Testing Mastodon Configuration")
 
-    instance_ok = check_env_var("MASTODON_INSTANCE", required=False)
+    check_env_var("MASTODON_INSTANCE", required=False)
     token_ok = check_env_var("MASTODON_ACCESS_TOKEN", required=False)
 
     if not token_ok:
@@ -158,7 +159,7 @@ def test_mastodon_config():
     try:
         import requests
 
-        instance = os.getenv("MASTODON_INSTANCE", "https://mastodon.social")
+        instance = os.getenv("MASTODON_INSTANCE", "https://mastodon.social").rstrip("/")
         token = os.getenv("MASTODON_ACCESS_TOKEN")
 
         print_info(f"Testing connection to {instance}...")
